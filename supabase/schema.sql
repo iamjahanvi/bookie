@@ -1,4 +1,4 @@
--- Bookie database setup. Paste all of this into Supabase → SQL Editor → Run.
+-- Bookledge database setup. Paste all of this into Supabase → SQL Editor → Run.
 
 -- One row per book; the book (with its saved lines) lives in `data`.
 create table if not exists public.books (

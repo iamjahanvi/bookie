@@ -16,7 +16,7 @@ export default async function handler(req, res) {
   if (!ok) return res.status(403).end('Host not allowed');
 
   try {
-    const r = await fetch(url, { headers: { 'User-Agent': 'Bookie reading log (cover proxy)' }, redirect: 'follow' });
+    const r = await fetch(url, { headers: { 'User-Agent': 'Bookledge reading log (cover proxy)' }, redirect: 'follow' });
     const type = r.headers.get('content-type') || '';
     if (!r.ok || !type.startsWith('image/')) return res.status(502).end('Not an image');
     const buf = Buffer.from(await r.arrayBuffer());

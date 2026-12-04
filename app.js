@@ -1,4 +1,4 @@
-/* Bookie — a bookshelf for what you read and the lines you keep. */
+/* Bookledge — a bookshelf for what you read and the lines you keep. */
 
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -642,7 +642,7 @@ async function drawCard(canvas, b, q, style) {
   let meta = [b.author, q.page ? 'p. ' + q.page : ''].filter(Boolean).join('  ·  ').toUpperCase();
   while (x.measureText(meta).width > tW && meta.length > 4) meta = meta.slice(0, -2);
   x.fillText(meta, tx, by + 120);
-  x.globalAlpha = .55; x.font = '400 20px "IBM Plex Mono"'; x.fillText('BOOKIE', R - x.measureText('BOOKIE').width, H - 60); x.globalAlpha = 1;
+  x.globalAlpha = .55; x.font = '400 20px "IBM Plex Mono"'; x.fillText('BOOKLEDGE', R - x.measureText('BOOKLEDGE').width, H - 60); x.globalAlpha = 1;
 }
 function shareSheet(b, q) {
   openSheet((body) => {
@@ -670,7 +670,7 @@ function renderGate() {
   const spines = [[34, 110, '#8c2f39'], [46, 120, '#2f4858'], [28, 96, '#c9a227'], [40, 114, '#3c6e47'], [52, 104, '#e6d3ad'], [32, 118, '#4a3f6b']];
   $('#app').innerHTML = `<div class="gate">
     <div class="case" style="width:auto;margin:0 -24px"><div class="mini-shelf" style="padding:0 24px">${spines.map(([w, h, c]) => `<span style="width:${w}px;height:${h}px;background:${c}"></span>`).join('')}</div><div class="plank"><i class="top"></i><i class="front"></i></div></div>
-    <h1>Book<em>ie</em></h1><p>A shelf for what you’re reading, and a place to keep the lines that stop you.</p>
+    <h1>Book<em>ledge</em></h1><p>A shelf for what you’re reading, and a place to keep the lines that stop you.</p>
     <form id="g-form"><label class="fld"><span>Email</span><input class="inp" type="email" id="g-email" required autocomplete="email" placeholder="you@example.com"></label>
     <div class="actions"><button class="btn primary" id="g-go" type="submit">Send me a sign-in link</button></div></form>
     <p class="hint" id="g-hint"></p></div>`;

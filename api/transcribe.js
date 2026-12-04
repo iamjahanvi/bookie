@@ -1,5 +1,5 @@
 // Reads a photo of a book page with Claude and returns its sentences.
-// Only signed-in Bookie users can call it (checked against Supabase),
+// Only signed-in Bookledge users can call it (checked against Supabase),
 // optionally limited further with ALLOWED_EMAILS.
 export const config = { maxDuration: 60 };
 

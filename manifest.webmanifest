@@ -1,6 +1,6 @@
 {
-  "name": "Bookie",
-  "short_name": "Bookie",
+  "name": "Bookledge",
+  "short_name": "Bookledge",
   "description": "A bookshelf for what you read and the lines you keep.",
   "start_url": "./",
   "display": "standalone",

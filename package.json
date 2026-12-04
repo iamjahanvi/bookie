@@ -1,8 +1,8 @@
 {
-  "name": "bookie",
+  "name": "bookledge",
   "private": true,
   "version": "1.0.0",
-  "description": "Bookie — a bookshelf for what you read and the lines you keep.",
+  "description": "Bookledge — a bookshelf for what you read and the lines you keep.",
   "type": "module",
   "engines": { "node": ">=18" }
 }

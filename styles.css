@@ -190,7 +190,7 @@ textarea.inp{border:1px solid var(--rule);background:var(--card);padding:12px;fo
 .loading{text-align:center;padding:60px 0;font-style:italic;color:var(--ink-2)}
 @media (min-width:640px){.hero{grid-template-columns:150px 1fr}.cover{width:150px}}
 
-/* ---------- Bookie additions ---------- */
+/* ---------- Bookledge additions ---------- */
 .mast h1{font-style:normal;font-weight:500;letter-spacing:-.035em}
 .mast h1 em{font-style:italic;font-weight:300}
 .viewtoggle{display:flex;justify-content:center;margin:20px 0 0}
