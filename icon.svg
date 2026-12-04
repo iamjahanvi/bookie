@@ -1,13 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#f3ede1"/>
-  <rect x="112" y="150" width="62" height="232" rx="4" fill="#8c2f39"/>
-  <rect x="112" y="172" width="62" height="10" fill="#e2c27a"/>
-  <rect x="180" y="118" width="80" height="264" rx="4" fill="#2f4858"/>
-  <rect x="190" y="130" width="60" height="240" rx="2" fill="none" stroke="#e2c27a" stroke-width="4"/>
-  <rect x="266" y="170" width="54" height="212" rx="4" fill="#c9a227"/>
-  <circle cx="293" cy="192" r="8" fill="#7a2b22"/>
-  <g transform="rotate(14 360 382)"><rect x="330" y="150" width="66" height="232" rx="4" fill="#3c6e47"/>
-  <rect x="330" y="330" width="66" height="10" fill="#e2c27a"/></g>
-  <rect x="72" y="382" width="368" height="14" fill="#a8774a"/>
-  <rect x="72" y="396" width="368" height="30" fill="#6f4524"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="front" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b77c45"/>
+      <stop offset="1" stop-color="#83522a"/>
+    </linearGradient>
+    <clipPath id="plank"><rect x="0" y="52" width="64" height="12" rx="2.5"/></clipPath>
+  </defs>
+  <!-- quote marks, resting on the shelf -->
+  <g fill="#a8432f" transform="translate(32 52) scale(1.6667) translate(-32 -46)">
+    <circle cx="22" cy="38" r="8"/>
+    <path d="M14 38 C14 26 19 18 29 15 L30.5 19 C24.5 21.5 22 26 22.5 30 Z"/>
+    <circle cx="42" cy="38" r="8"/>
+    <path d="M34 38 C34 26 39 18 49 15 L50.5 19 C44.5 21.5 42 26 42.5 30 Z"/>
+  </g>
+  <!-- oak shelf: lighter top face, darker front, grain -->
+  <g clip-path="url(#plank)">
+    <rect x="0" y="52" width="64" height="3.8" fill="#e0b071"/>
+    <rect x="0" y="55.8" width="64" height="8.2" fill="url(#front)"/>
+    <g fill="none" stroke="#5a3418" stroke-width=".9" opacity=".8">
+      <path d="M-1 59 Q16 57.8 32 59.2 T65 58.6"/>
+      <path d="M-1 62 Q20 61 38 62.2 T65 61.6"/>
+    </g>
+    <rect x="0" y="55.8" width="64" height=".8" fill="#fff" opacity=".25"/>
+  </g>
 </svg>
