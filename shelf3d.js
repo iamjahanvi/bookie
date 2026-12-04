@@ -1,4 +1,4 @@
-/* Bookie — the 3D bookcase.
+/* Bookledge — the 3D bookcase.
    Three shelves fill one screen. Each shelf swipes sideways; tap a book to pull it out. */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -15,7 +15,6 @@ let H = PL + BT + 3 * (HC + BT);
 const FOV = 24;
 const CAM_Y = .86;   // eye height, as a fraction of the bookcase
 const ROWS = ['want', 'finished', 'reading'];          // bottom → top
-const LABEL = { reading: 'READING NOW', finished: 'FINISHED', want: 'NEXT READ' };
 
 /* ---------- procedural textures ---------- */
 function hash2(seed) {
@@ -323,43 +322,100 @@ function coverCanvas(b, col) {
   x.fillStyle = col.fg; x.globalAlpha = .85; x.font = '500 15px "IBM Plex Mono", monospace'; x.fillText((b.author || '').toUpperCase().slice(0, 28), 30, h - 36);
   return c;
 }
-// Brass label plate: colour, roughness and normal maps from one height field.
-function brassMaps(text) {
-  const w = 1024, h = 200, S = 2;
-  const H = cnv(w, h), hx = H.getContext('2d');
-  // height: raised plate with a bevelled rim, two domed screws, engraved (sunk) letters
+// Brass-gold name plate: a plain rounded rectangle wrapped over the shelf's nose, two round-head screws, the shelf name in engraved capitals.
+const LABEL = { reading: 'READING', finished: 'FINISHED', want: 'TBR' };
+const PLATE_W = 12, PLATE_H = 2.2, PLATE_R = .12;   // world units; H is measured around the curve, so the plate wraps over the shelf's rounded nose. R = corner rounding
+function plateShape(w, h, r, ctx, s = 1, ox = 0, oy = 0) {
+  // a plain rectangle with softly rounded corners, traced in world units (y up) for THREE.Shape, or in canvas pixels (y down) when ctx is a 2D context
+  const P = ctx || new THREE.Shape(), X = x => ox + x * s, Y = y => oy + (ctx ? -y : y) * s;
+  const arc = (cx, cy, a0, a1) => ctx ? ctx.arc(X(cx), Y(cy), r * s, -a0, -a1, true) : P.absarc(cx, cy, r, a0, a1, false);
+  const side = (x, y0, y1) => { const n = ctx ? 1 : 24; for (let k = 1; k <= n; k++) P.lineTo(X(x), Y(y0 + (y1 - y0) * k / n)); };   // many steps, so the side can follow the wrap
+  P.moveTo(X(-w / 2 + r), Y(-h / 2)); P.lineTo(X(w / 2 - r), Y(-h / 2));
+  arc(w / 2 - r, -h / 2 + r, -Math.PI / 2, 0); side(w / 2, -h / 2 + r, h / 2 - r);
+  arc(w / 2 - r, h / 2 - r, 0, Math.PI / 2); P.lineTo(X(-w / 2 + r), Y(h / 2));
+  arc(-w / 2 + r, h / 2 - r, Math.PI / 2, Math.PI); side(-w / 2, h / 2 - r, -h / 2 + r);
+  arc(-w / 2 + r, -h / 2 + r, Math.PI, Math.PI * 1.5);
+  return P;
+}
+// Plate lettering: an old printing-press face with slightly rough edges, set in capitals
+const PLATE_FONT = { f: '"IM Fell English SC"', w: 400, ls: .1 };
+function nameplateMaps(text) {
+  const w = 1024, s = w / PLATE_W, h = Math.round(PLATE_H * s);
+  const C = cnv(w, h), cx = C.getContext('2d'), Hc = cnv(w, h), hx = Hc.getContext('2d'), R = cnv(w, h), rx = R.getContext('2d');
+  const outline = x => { x.beginPath(); plateShape(PLATE_W, PLATE_H, PLATE_R, x, s, w / 2, h / 2); x.closePath(); };
+  // colour: polished brass-gold, between a yellow gold and a paler brass. Mostly it reflects the room; the map adds a warm tint and a baked glint so it reads as shiny even in dim light
+  const g = cx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#f0cc6c'); g.addColorStop(.5, '#e9c05a'); g.addColorStop(1, '#ddae4c');   // nearly even: the wrap's shading comes from the light, not the paint
+  cx.fillStyle = g; cx.fillRect(0, 0, w, h);
+  const sh = cx.createLinearGradient(0, 0, w, h * .6);   // two diagonal glints, like a window caught in a fresh plate
+  sh.addColorStop(.18, 'rgba(255,252,230,0)'); sh.addColorStop(.26, 'rgba(255,240,190,.35)'); sh.addColorStop(.3, 'rgba(255,240,190,.06)'); sh.addColorStop(.34, 'rgba(255,240,190,.22)'); sh.addColorStop(.42, 'rgba(255,252,230,0)');
+  sh.addColorStop(.7, 'rgba(255,252,230,0)'); sh.addColorStop(.76, 'rgba(255,240,190,.18)'); sh.addColorStop(.82, 'rgba(255,252,230,0)');
+  cx.fillStyle = sh; cx.fillRect(0, 0, w, h);
+  { const f = .5 * .36 / (PLATE_H / 2), ao = cx.createLinearGradient(0, 0, 0, h);   // soft falloff over the curve, darkest at the very edge
+    ao.addColorStop(0, 'rgba(70,40,5,.28)'); ao.addColorStop(.18, 'rgba(70,40,5,.1)'); ao.addColorStop(.5, 'rgba(70,40,5,0)'); ao.addColorStop(.82, 'rgba(70,40,5,.1)'); ao.addColorStop(1, 'rgba(70,40,5,.3)');
+    cx.fillStyle = ao; cx.fillRect(0, 0, w, h); }
+  const hh = hash2(53);
+  for (let i = 0; i < 1500; i++) { cx.fillStyle = `rgba(255,248,215,${hh(i, 1) * .05})`; cx.fillRect(hh(i, 3) * w, hh(i, 2) * h, 60 + hh(i, 4) * 220, 1); }
+  // bright polished bevel along the edge
+  outline(cx); cx.save(); cx.clip(); cx.strokeStyle = 'rgba(150,100,20,.22)'; cx.lineWidth = 3; outline(cx); cx.stroke(); cx.restore();   // only a faint cut edge
+  // height: flat plate, a softly rounded rim, domed screws, faintly sunk letters
   hx.fillStyle = '#000'; hx.fillRect(0, 0, w, h);
-  for (let i = 0; i < 14; i++) { const v = Math.round(255 * (.35 + .65 * i / 13)); hx.fillStyle = `rgb(${v},${v},${v})`; const r = 22 - i; hx.beginPath(); hx.roundRect(i, i, w - 2 * i, h - 2 * i, Math.max(2, r)); hx.fill(); }
-  const sx = [46, w - 46];
-  for (const cx of sx) { const g = hx.createRadialGradient(cx - 4, h / 2 - 4, 1, cx, h / 2, 17); g.addColorStop(0, '#fff'); g.addColorStop(.85, '#bbb'); g.addColorStop(1, '#555'); hx.fillStyle = g; hx.beginPath(); hx.arc(cx, h / 2, 17, 0, 7); hx.fill(); }
-  hx.font = '700 84px "IBM Plex Mono", ui-monospace, monospace'; if ('letterSpacing' in hx) hx.letterSpacing = '4px'; hx.textAlign = 'center'; hx.textBaseline = 'middle';
-  hx.fillStyle = '#6a6a6a'; hx.fillText(text, w / 2, h / 2 + 3);
-  const hd = hx.getImageData(0, 0, w, h).data;
-  // normal map via sobel
-  const N = cnv(w, h), nx = N.getContext('2d'), ni = nx.createImageData(w, h);
+  hx.fillStyle = '#fff'; outline(hx); hx.fill();
+  for (let i = 3; i >= 0; i--) { const v = Math.round(255 * (.8 + .2 * i / 3)); hx.save(); outline(hx); hx.clip(); hx.strokeStyle = `rgb(${v},${v},${v})`; hx.lineWidth = 2 * (i + 1); outline(hx); hx.stroke(); hx.restore(); }
+  // round-head screws: each sits in a slight dimple it pressed into the plate, casts a soft shadow down and right, and has its slot at its own angle
+  const sr = s * .16, sxs = [s * .75, w - s * .75], cy0 = h / 2, slots = [];
+  sxs.forEach((p, k) => {
+    const sh2 = cx.createRadialGradient(p + sr * .3, cy0 + sr * .45, sr * .6, p + sr * .3, cy0 + sr * .45, sr * 2.1);   // cast shadow
+    sh2.addColorStop(0, 'rgba(60,35,5,.55)'); sh2.addColorStop(.45, 'rgba(60,35,5,.22)'); sh2.addColorStop(1, 'rgba(60,35,5,0)');
+    cx.fillStyle = sh2; cx.beginPath(); cx.arc(p + sr * .3, cy0 + sr * .45, sr * 2.1, 0, 7); cx.fill();
+    const tz = cx.createRadialGradient(p, cy0, sr, p, cy0, sr * 3);   // a faint tarnished halo where the screwdriver and fingers went
+    tz.addColorStop(0, 'rgba(150,95,20,.18)'); tz.addColorStop(1, 'rgba(150,95,20,0)'); cx.fillStyle = tz; cx.beginPath(); cx.arc(p, cy0, sr * 3, 0, 7); cx.fill();
+    const dg = hx.createRadialGradient(p, cy0, sr, p, cy0, sr * 1.6); dg.addColorStop(0, 'rgba(0,0,0,.35)'); dg.addColorStop(1, 'rgba(0,0,0,0)');   // dimple
+    hx.fillStyle = dg; hx.beginPath(); hx.arc(p, cy0, sr * 1.6, 0, 7); hx.fill();
+    const hg = hx.createRadialGradient(p - sr * .25, cy0 - sr * .25, 1, p, cy0, sr); hg.addColorStop(0, '#fff'); hg.addColorStop(.7, '#d8d8d8'); hg.addColorStop(1, '#777');
+    hx.fillStyle = hg; hx.beginPath(); hx.arc(p, cy0, sr, 0, 7); hx.fill();
+    cx.strokeStyle = 'rgba(70,42,6,.85)'; cx.lineWidth = 2; cx.beginPath(); cx.arc(p, cy0, sr * 1.02, 0, 7); cx.stroke();   // dark seam where head meets plate
+    const c = cx.createRadialGradient(p - sr * .35, cy0 - sr * .4, 1, p + sr * .1, cy0 + sr * .1, sr * 1.05);
+    c.addColorStop(0, '#fff6d2'); c.addColorStop(.35, '#f0c862'); c.addColorStop(.75, '#b9862a'); c.addColorStop(1, '#6a4510');
+    cx.fillStyle = c; cx.beginPath(); cx.arc(p, cy0, sr, 0, 7); cx.fill();
+    const a = (k ? -.35 : .5) * Math.PI, ux = Math.cos(a) * sr * .78, uy = Math.sin(a) * sr * .78; slots.push([p, ux, uy]);
+    cx.lineCap = 'round';
+    cx.strokeStyle = 'rgba(255,240,190,.6)'; cx.lineWidth = sr * .16; cx.beginPath(); cx.moveTo(p - ux + 1, cy0 - uy + 1.5); cx.lineTo(p + ux + 1, cy0 + uy + 1.5); cx.stroke();   // lit lip of the slot
+    cx.strokeStyle = 'rgba(40,24,4,.95)'; cx.lineWidth = sr * .2; cx.beginPath(); cx.moveTo(p - ux, cy0 - uy); cx.lineTo(p + ux, cy0 + uy); cx.stroke();
+    hx.strokeStyle = '#555'; hx.lineWidth = sr * .2; hx.lineCap = 'round'; hx.beginPath(); hx.moveTo(p - ux, cy0 - uy); hx.lineTo(p + ux, cy0 + uy); hx.stroke();
+    cx.fillStyle = 'rgba(255,252,235,.9)'; cx.beginPath(); cx.ellipse(p - sr * .4, cy0 - sr * .42, sr * .2, sr * .12, -.6, 0, 7); cx.fill();   // specular dot on the dome
+  });
+  // capitals, sized to sit between the screws
+  let fs = Math.round(s * 1.0), font;
+  const PF = PLATE_FONT;
+  for (; ; fs -= 2) { font = `${PF.w} ${fs}px ${PF.f}, Georgia, serif`; cx.font = font; if ('letterSpacing' in cx) cx.letterSpacing = `${Math.round(fs * PF.ls)}px`; if (cx.measureText(text).width <= w - s * 2.3 || fs < 20) break; }
+  for (const x of [cx, hx, rx]) { x.font = font; x.textAlign = 'center'; x.textBaseline = 'middle'; if ('letterSpacing' in x) x.letterSpacing = `${Math.round(fs * PF.ls)}px`; }
+  const ty = h / 2 + fs * .04;
+  hx.fillStyle = '#c8c8c8'; hx.fillText(text, w / 2, ty);
+  cx.fillStyle = 'rgba(255,244,210,.5)'; cx.fillText(text, w / 2, ty + 2);   // a hairline of light on the lower lip of the engraving
+  cx.fillStyle = '#16100a'; cx.fillText(text, w / 2, ty);
+  // roughness: satin gold (soft, blurred reflections), matte black infill
+  rx.fillStyle = 'rgb(38,38,38)'; rx.fillRect(0, 0, w, h);
+  { const rg = rx.createLinearGradient(0, 0, 0, h), f = .5 * .36 / (PLATE_H / 2);
+    rg.addColorStop(0, 'rgb(105,105,105)'); rg.addColorStop(.5, 'rgb(58,58,58)'); rg.addColorStop(1, 'rgb(105,105,105)'); rx.fillStyle = rg; rx.fillRect(0, 0, w, h); }
+  for (let i = 0; i < 1200; i++) { const v = 46 + hh(i, 7) * 22; rx.fillStyle = `rgb(${v},${v},${v})`; rx.fillRect(hh(i, 3) * w, (.5 + (hh(i, 2) - .5) * .36 / (PLATE_H / 2)) * h, 60 + hh(i, 6) * 200, 1); }
+  rx.fillStyle = 'rgb(225,225,225)'; rx.fillText(text, w / 2, ty);
+  rx.strokeStyle = 'rgb(220,220,220)'; rx.lineWidth = sr * .2; rx.lineCap = 'round'; for (const [p, ux, uy] of slots) { rx.beginPath(); rx.moveTo(p - ux, cy0 - uy); rx.lineTo(p + ux, cy0 + uy); rx.stroke(); }
+  // metalness: gold everywhere but the black infill
+  const M = cnv(w, h), mx = M.getContext('2d'); mx.fillStyle = 'rgb(0,0,255)'; mx.fillRect(0, 0, w, h); mx.font = font; mx.textAlign = 'center'; mx.textBaseline = 'middle'; if ('letterSpacing' in mx) mx.letterSpacing = `${Math.round(fs * PF.ls)}px`; mx.fillStyle = '#000'; mx.fillText(text, w / 2, ty);
+  mx.strokeStyle = '#000'; mx.lineWidth = sr * .2; mx.lineCap = 'round'; for (const [p, ux, uy] of slots) { mx.beginPath(); mx.moveTo(p - ux, cy0 - uy); mx.lineTo(p + ux, cy0 + uy); mx.stroke(); }
+  // normal map from the height field
+  const hd = hx.getImageData(0, 0, w, h).data, N = cnv(w, h), nx = N.getContext('2d'), ni = nx.createImageData(w, h);
   const at = (x, y) => hd[((Math.min(h - 1, Math.max(0, y)) * w) + Math.min(w - 1, Math.max(0, x))) * 4] / 255;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const dx = (at(x + 1, y) - at(x - 1, y)) * S, dy = (at(x, y + 1) - at(x, y - 1)) * S;
-    const l = Math.hypot(dx, dy, 1), i = (y * w + x) * 4;
+    const dx = (at(x + 1, y) - at(x - 1, y)) * 2, dy = (at(x, y + 1) - at(x, y - 1)) * 2, l = Math.hypot(dx, dy, 1), i = (y * w + x) * 4;
     ni.data[i] = (-dx / l * .5 + .5) * 255; ni.data[i + 1] = (dy / l * .5 + .5) * 255; ni.data[i + 2] = (1 / l * .5 + .5) * 255; ni.data[i + 3] = 255;
   }
   nx.putImageData(ni, 0, 0);
-  // colour: polished brass, darker patina in the engraving and screw slots, fingerprints of age
-  const C = cnv(w, h), cx = C.getContext('2d');
-  const g = cx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#e6c47a'); g.addColorStop(.5, '#cfa555'); g.addColorStop(1, '#b08838'); cx.fillStyle = g; cx.fillRect(0, 0, w, h);
-  const hh = hash2(41);
-  for (let i = 0; i < 9000; i++) { const y = hh(i, 2) * h; cx.fillStyle = `rgba(${hh(i, 5) > .5 ? '255,236,190' : '90,62,20'},${hh(i, 1) * .1})`; cx.fillRect(hh(i, 3) * w, y, 30 + hh(i, 4) * 120, 1); }
-  for (let i = 0; i < 6; i++) { const r = cx.createRadialGradient(hh(i, 9) * w, hh(i, 10) * h, 2, hh(i, 9) * w, hh(i, 10) * h, 60 + hh(i, 11) * 80); r.addColorStop(0, 'rgba(70,50,20,.12)'); r.addColorStop(1, 'rgba(70,50,20,0)'); cx.fillStyle = r; cx.fillRect(0, 0, w, h); }
-  cx.font = hx.font; if ('letterSpacing' in cx) cx.letterSpacing = '4px'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-  cx.fillStyle = 'rgba(255,236,190,.55)'; cx.fillText(text, w / 2, h / 2 + 5);   // lit lower lip of the engraving
-  cx.fillStyle = '#140c03'; cx.fillText(text, w / 2, h / 2 + 2);
-  cx.strokeStyle = 'rgba(40,24,6,.85)'; cx.lineWidth = 7; cx.strokeRect(3.5, 3.5, w - 7, h - 7);
-  for (const sxp of sx) { cx.strokeStyle = 'rgba(40,28,10,.85)'; cx.lineWidth = 4; cx.beginPath(); cx.moveTo(sxp - 11, h / 2 - 6); cx.lineTo(sxp + 11, h / 2 + 6); cx.stroke(); }
-  // roughness: brushed metal, rougher in the grooves
-  const R = cnv(w, h), rx = R.getContext('2d'); rx.fillStyle = 'rgb(80,80,80)'; rx.fillRect(0, 0, w, h);
-  for (let i = 0; i < 7000; i++) { const v = 50 + hh(i, 7) * 70; rx.fillStyle = `rgb(${v},${v},${v})`; rx.fillRect(hh(i, 3) * w, hh(i, 2) * h, 40 + hh(i, 6) * 160, 1); }
-  rx.font = hx.font; if ('letterSpacing' in rx) rx.letterSpacing = '4px'; rx.textAlign = 'center'; rx.textBaseline = 'middle'; rx.fillStyle = 'rgb(220,220,220)'; rx.fillText(text, w / 2, h / 2 + 3);
-  return { color: C, normal: N, rough: R };
+  // night glow: the plate's own colour, lit from above by the shelf bulb: brightest where it curves up toward the light, falling off downward
+  const G = cnv(w, h), gx = G.getContext('2d'); gx.drawImage(C, 0, 0);
+  const lg = gx.createLinearGradient(0, 0, 0, h); lg.addColorStop(0, '#ffffff'); lg.addColorStop(.3, '#d9d9d9'); lg.addColorStop(.65, '#8c8c8c'); lg.addColorStop(1, '#3a3a3a');
+  gx.globalCompositeOperation = 'multiply'; gx.fillStyle = lg; gx.fillRect(0, 0, w, h);
+  return { color: C, normal: N, rough: R, metal: M, glow: G };
 }
 
 // Carved icon in wood: transparent everywhere but the grooves, with a bevel normal map.
@@ -618,8 +674,8 @@ const sfx = (() => {
 /* ---------- the bookcase ---------- */
 export async function createShelf3D(el, opts) {
   const { colorsOf, onPick, coverSrc, onDismiss } = opts;
-  let lamps = !!opts.lamps, envLoaded = false; const lampObjs = [], lampPucks = [], lampSpots = []; let anchors = opts.anchors || {}; const anchorBoxes = [];
-  try { await Promise.all(['500 40px Fraunces', '800 100px Fraunces', '500 20px "IBM Plex Mono"'].map(f => document.fonts.load(f))); } catch { }
+  let lamps = !!opts.lamps, envLoaded = false; const lampObjs = [], lampPucks = [], lampSpots = [], plateGlow = [], plateShine = []; let anchors = opts.anchors || {}; const anchorBoxes = [];
+  try { await Promise.all([`${PLATE_FONT.w} 40px ${PLATE_FONT.f}`, '500 40px Fraunces', '600 40px Fraunces', '800 100px Fraunces', '500 20px "IBM Plex Mono"'].map(f => document.fonts.load(f))); } catch { }
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
   const DPR_MAX = Math.min(window.devicePixelRatio || 1, 2.5), DPR_MIN = Math.min(DPR_MAX, 2);
@@ -836,8 +892,13 @@ export async function createShelf3D(el, opts) {
       m.emissiveIntensity = lamps ? (m.map ? .42 : .26) : 0;
     }); });
   }
+  // Gold plates carry their own reflection: scene.environment ignores a material's envMapIntensity, and the room is too dim to make metal shine.
+  function shineOn(m) { if (m.envMap !== scene.environment) { m.envMap = scene.environment; m.needsUpdate = true; } m.envMapIntensity = lamps ? .55 : .95; }
+  function shiny(m) { plateShine.push(m); shineOn(m); return m; }
   function applyLamps() {
     lampObjs.forEach(o => o.visible = lamps); lampPucks.forEach(m => m.emissiveIntensity = lamps ? .9 : 0); lampSpots.forEach(l => l.intensity = lamps ? .7 : 0); nightBooks();
+    plateGlow.forEach(([m, k]) => m.emissiveIntensity = lamps ? k : 0);
+    plateShine.forEach(shineOn);   // name plates stay readable when the room goes dark
     bounces.forEach(l => l.intensity = lamps ? .55 : .45);
     key.intensity = lamps ? 0 : 3.0; key.castShadow = !lamps; fill.intensity = lamps ? .23 : 0; rake.intensity = lamps ? 0 : .35; hemi.intensity = lamps ? .1 : .3; hemi.color.set(0xffffff);   // bulbs on = night: room lights off, the shelf bulbs do the lighting
     scene.environmentIntensity = (envLoaded ? .6 : .45) * (lamps ? .18 : 1); needs = true;
@@ -919,17 +980,48 @@ export async function createShelf3D(el, opts) {
     pm.position.set(0, (PL + .45) / 2 - .02, -.52); pm.receiveShadow = true; caseGroup.add(pm);   // rises into the bottom shelf's rounded edge: a fine seam, not a dark groove
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(bw, 80), new THREE.MeshStandardMaterial({ color: '#3a2414', roughness: 1 }));
     floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, 20); caseGroup.add(floor);
-    // brass label plates
+    // gold name plates, one per shelf, screwed to the middle of the shelf edge and bent to wrap its rounded nose
+    const NOSE_Z = 1.0, NOSE_R = BT * .32, NOSE_FLAT = BT / 2 - NOSE_R;   // the board's front face and its corner radius
+    // Wrap a flat piece around the board's nose: y is distance along the surface from the middle, z is height above it.
+    // Flat across the front, then it follows the rounded corner exactly, like sheet brass pressed onto the wood.
+    const wrap = g => { const pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const yy = pos.getY(i), d = pos.getZ(i) + .004, a = Math.abs(yy), sg = Math.sign(yy) || 1;
+        if (a <= NOSE_FLAT) { pos.setZ(i, NOSE_Z + d); continue; }
+        const t = (a - NOSE_FLAT) / NOSE_R, ang = Math.min(t, Math.PI / 2), over = Math.max(0, a - NOSE_FLAT - NOSE_R * Math.PI / 2);   // past the corner: lie flat on the top or underside
+        const py = NOSE_FLAT + NOSE_R * Math.sin(ang), pz = NOSE_Z - NOSE_R * (1 - Math.cos(ang));
+        pos.setY(i, sg * (py + d * Math.sin(ang))); pos.setZ(i, pz + d * Math.cos(ang) - over);
+      }
+      pos.needsUpdate = true; g.computeVertexNormals(); return g; };
+    // For the face, light it as if it turned only part of the way: the shape still wraps, but the polished gold
+    // shades smoothly into the curve instead of switching from 'room' to 'ceiling' reflection at the fold.
+    const softNormals = (g, k) => { const pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv;
+      for (let i = 0; i < pos.count; i++) { const v = (uv.getY(i) - .5) * PLATE_H, a = Math.max(0, Math.abs(v) - NOSE_FLAT) / NOSE_R, ang = k * Math.min(a, Math.PI / 2) * Math.sign(v);
+        nor.setXYZ(i, 0, Math.sin(ang), Math.cos(ang)); }
+      nor.needsUpdate = true; return g; };
+    const plateSides = wrap(new THREE.ExtrudeGeometry(plateShape(PLATE_W, PLATE_H, PLATE_R), { depth: .025, bevelEnabled: true, bevelThickness: .012, bevelSize: .012, bevelSegments: 2, curveSegments: 10 }));
+    const plateFace = softNormals(wrap((() => { const g = new THREE.PlaneGeometry(PLATE_W, PLATE_H, 1, 64); g.translate(0, 0, .037); return g; })()), .45);
+    const plateMask = (() => { const w = 512, h = Math.round(512 * PLATE_H / PLATE_W), c = cnv(w, h), x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.beginPath(); plateShape(PLATE_W, PLATE_H, PLATE_R, x, w / PLATE_W, w / 2, h / 2); x.closePath(); x.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; return t; })();
+    const hidden = new THREE.MeshBasicMaterial({ visible: false });
+    // a soft contact shadow on the wood around each plate, so it sits on the shelf rather than hovering
+    const shadowGeo = wrap((() => { const g = new THREE.PlaneGeometry(PLATE_W + .5, PLATE_H + .4, 1, 64); g.translate(.05, -.06, -.016); return g; })());
+    const shadowMat = (() => { const w = 512, h = Math.round(512 * (PLATE_H + .6) / (PLATE_W + .7)), c = cnv(w, h), x = c.getContext('2d'), sc = w / (PLATE_W + .7);
+      x.filter = `blur(${Math.round(sc * .12)}px)`; x.fillStyle = 'rgba(25,12,2,.75)'; x.beginPath(); plateShape(PLATE_W, PLATE_H, PLATE_R, x, sc, w / 2, h / 2); x.closePath(); x.fill();
+      return new THREE.MeshBasicMaterial({ map: tex(c), transparent: true, depthWrite: false, opacity: .8 }); })();
+    const plateEdge = shiny(new THREE.MeshStandardMaterial({ color: '#d6ad55', metalness: .85, roughness: .38, emissive: '#a88a48' }));   // the thin cut edge: duller than the face, so it doesn't read as a bright line
+    plateShine.length = 0; plateShine.push(plateEdge); plateGlow.length = 0; plateGlow.push([plateEdge, .22]); plateEdge.emissiveIntensity = lamps ? .22 : 0;
     ROWS.forEach((st, j) => {
       const y = PL + BT / 2 + j * (HC + BT);
-      const n = books.filter(b => (b.status || 'reading') === st).length;
-      const mp = brassMaps(`${LABEL[st]} · ${String(n).padStart(2, '0')}`);
+      const text = LABEL[st];
+      const mp = nameplateMaps(text);
       const nm = new THREE.CanvasTexture(mp.normal); nm.colorSpace = THREE.NoColorSpace; nm.anisotropy = aniso;
       const rm = new THREE.CanvasTexture(mp.rough); rm.colorSpace = THREE.NoColorSpace;
-      const mat = new THREE.MeshPhysicalMaterial({ map: tex(mp.color), normalMap: nm, normalScale: new THREE.Vector2(1.2, 1.2), roughnessMap: rm, roughness: 1, metalness: 1, clearcoat: .25, clearcoatRoughness: .35, envMapIntensity: 1.6 });
-      const pw = 12.4, ph = Math.min(BT + .25, pw * 200 / 1024);
-      const plate = new THREE.Mesh(new THREE.BoxGeometry(pw, ph, .12), [brassEdge, brassEdge, brassEdge, brassEdge, mat, brassEdge]);
-      plate.position.set(0, y, 1.48); plate.castShadow = true; caseGroup.add(plate);
+      const mm = new THREE.CanvasTexture(mp.metal); mm.colorSpace = THREE.NoColorSpace;
+      const mat = shiny(new THREE.MeshPhysicalMaterial({ map: tex(mp.color), normalMap: nm, normalScale: new THREE.Vector2(1, 1), roughnessMap: rm, roughness: 1, metalnessMap: mm, metalness: .9, alphaMap: plateMask, alphaTest: .5 }));
+      mat.emissive.set('#ffd9a6'); mat.emissiveMap = tex(mp.glow); plateGlow.push([mat, .6]); mat.emissiveIntensity = lamps ? .6 : 0;   // warm bulb light from above
+      const sides = new THREE.Mesh(plateSides, [hidden, plateEdge]), face = new THREE.Mesh(plateFace, mat);
+      for (const m of [sides, face]) { m.position.set(0, y, 0); m.castShadow = true; caseGroup.add(m); }
+      const cs = new THREE.Mesh(shadowGeo, shadowMat); cs.position.set(0, y, 0); cs.renderOrder = 2; caseGroup.add(cs);
     });
     // downlights under each shelf
     lampObjs.length = 0; lampPucks.length = 0; lampSpots.forEach(l => { scene.remove(l, l.target); l.dispose?.(); }); lampSpots.length = 0;
